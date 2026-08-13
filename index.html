@@ -246,6 +246,7 @@
           <option value="imrt">🩻 IMRT Radiation Therapy — CPT 77385</option>
           <option value="dupixent">💊 Dupixent (dupilumab) — Rx · pharmacy</option>
           <option value="vision">👁️ Scleral Contact Lenses, keratoconus — V2531</option>
+                      <option value="hearing">🦻 Hearing Aids, digital binaural — V5261</option>
           <option value="pdn">🏠 Private Duty Nursing — HCPCS T1000</option>
           </optgroup>
         </select>
@@ -291,6 +292,7 @@
         <div class="um" id="um-esi"><b>💊 ESI (CMS-0062)</b><span class="role">Pharmacy</span></div>
         <div class="um" id="um-davis"><b>👁️ Davis</b><span class="role">Vision</span></div>
         <div class="um" id="um-elligint"><b>🏠 Helios (Elligint Health)</b><span class="role">LTSS · Long-Term Services &amp; Supports</span></div>
+        <div class="um" id="um-nations"><b>🦻 NationsBenefits</b><span class="role">Hearing</span></div>
       </div>
 
       <h3 class="sec">Clinical Criteria Engine</h3>
@@ -473,6 +475,22 @@ const SCEN = {
     cdex:{net:"ehx", netName:"eHealth Exchange", source:"Jefferson Sleep Disorders Center (Oracle)",
       docs:["Polysomnography report — AHI 28.4 (DocumentReference/sleep-5521)"],
       authPrefix:"MHK", note:"Qualifying sleep study retrieved — denial overturned, CPAP approved."}
+  },
+  hearing: {
+    label:"Hearing Aids, digital binaural", code:"V5261", paRequired:true, emr:"Oracle",
+    um:"nations", umName:"NationsBenefits", umRole:"Hearing",
+    questionnaire:[
+      {id:"dx", q:"Primary diagnosis", prefill:"H90.3 — Sensorineural hearing loss, bilateral", type:"text"},
+      {id:"audio", q:"Audiogram attached documenting qualifying hearing loss?", type:"yn", drives:true,
+        yes:"approve", no:"pend",
+        pendReason:"NationsBenefits requires a recent audiogram (within 6 months) documenting a qualifying hearing loss before approving hearing aids. Pended for audiometric records."},
+      {id:"fit", q:"Dispensing provider", prefill:"Jefferson Audiology (in-network)", type:"text"}
+    ],
+    approve:{auth:"NB-HA-33871", note:"Binaural digital hearing aids · 1 set per 36 months · includes fitting and follow-up visits"},
+    pend:{ref:"NB-P-33872", note:"Pended — awaiting audiogram"},
+    cdex:{net:"ehx", netName:"eHealth Exchange", source:"Jefferson Balance & Hearing Center (Oracle)",
+      docs:["Comprehensive audiometric evaluation — 52 dB HL bilateral (DocumentReference/aud-7743)"],
+      authPrefix:"NB", note:"Audiogram retrieved — qualifying hearing loss confirmed, hearing aids approved."}
   },
   vision: {
     label:"Scleral Contact Lenses, keratoconus", code:"V2531", paRequired:true, emr:"Oracle",
