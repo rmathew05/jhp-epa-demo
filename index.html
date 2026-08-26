@@ -961,8 +961,17 @@ async function signOrder(){
   addFlow("#um-router","#um-"+s.um,C_UM);
   trace(`<span class="sys">[Router→${s.umName}]</span> Router selects <b>${s.umName}</b> (${s.umRole}) as the delegated UM vendor — its documentation requirements drive DTR`);
   await gate(700);
-  addFlow("#um-"+s.um,"#api-dtr",C_UM);
-  trace(`<span class="sys">[${s.umName}→DTR]</span> ${s.umName} Questionnaire package loaded into <b>JHP DTR</b>`);
+  if(s.um==="mhk" && s.interqual){
+    $("criteria").classList.add("routed");
+    addFlow("#um-"+s.um,"#criteria",C_OK);
+    trace(`<span class="sys">[MHK→InterQual]</span> MHK consults <b>InterQual</b> — the criteria set determines the DTR documentation package`);
+    await gate(700);
+    addFlow("#criteria","#api-dtr",C_OK);
+    trace(`<span class="sys">[InterQual→DTR]</span> InterQual triggers DTR · Questionnaire package loaded into <b>JHP DTR</b>`);
+  } else {
+    addFlow("#um-"+s.um,"#api-dtr",C_UM);
+    trace(`<span class="sys">[${s.umName}→DTR]</span> ${s.umName} Questionnaire package loaded into <b>JHP DTR</b>`);
+  }
   await gate(700);
   addFlow("#api-dtr","#signBtn",C_API);
   trace(`<span class="sys">[DTR→EHR]</span> Card returned to <b>${s.emr}</b>: DTR launch link (SMART on FHIR) included`);
