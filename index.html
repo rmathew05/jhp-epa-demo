@@ -966,8 +966,15 @@ async function signOrder(){
 
 function openDtr(){
   const s=state.s;
+  // ePA Router receives the PA-required order and selects the delegated UM vendor for DTR
+  $("um-router").classList.add("routed");
+  addFlow("#api-crd","#um-router",C_UM);
+  trace(`<span class="sys">[CRD→Router]</span> <b>JHP ePA Router</b> (SMART on FHIR) receives the PA-required order`);
+  $("um-"+s.um).classList.add("routed");
+  addFlow("#um-router","#um-"+s.um,C_UM);
+  trace(`<span class="sys">[Router→${s.umName}]</span> Router selects <b>${s.umName}</b> (${s.umRole}) as the delegated UM vendor — its documentation requirements drive DTR`);
   setApi("dtr","active");
-  addFlow("#api-crd","#api-dtr",C_API);
+  addFlow("#um-"+s.um,"#api-dtr",C_UM);
   if(ccdIngested){
     ["dm-direct","dm-xform","dm-fhir"].forEach(id=>$(id).classList.add("routed"));
     addFlow("#dm-fhir","#api-dtr",C_DIRECT);
@@ -1013,16 +1020,16 @@ async function submitDtr(){
   $("dtrStatus").innerHTML=`<div class="card"><b>📋 DTR complete</b><p style="margin:4px 0 0">Documentation packaged with the PA request.</p></div>`;
   await gate(500);
 
-  // After DTR → JHP ePA Router (SMART on FHIR orchestrator)
+  // DTR → delegated UM vendor (selected by the ePA Router at CRD stage)
   $("um-router").classList.add("routed");
-  addFlow("#api-dtr","#um-router",C_UM);
-  trace(`<span class="sys">[DTR→Router]</span> <b>JHP ePA Router</b> (SMART on FHIR) orchestrates the request`);
-  await gate(700);
+  addFlow("#api-dtr","#um-"+s.um,C_UM);
+  trace(`<span class="sys">[DTR→${s.umName}]</span> completed documentation submitted to <b>${s.umName}</b> (${s.umRole}) for adjudication`);
 
-  // Router → delegated UM vendor
-  $("um-"+s.um).classList.add("routed");
-  addFlow("#um-router","#um-"+s.um,C_UM);
-  trace(`<span class="sys">[Router→${s.umName}]</span> routes ${s.code} to <b>${s.umName}</b> (${s.umRole}) for adjudication`);
+
+
+
+
+
   await gate(1000);
 
   // outcome
@@ -1038,8 +1045,8 @@ async function submitDtr(){
   if(s.um==="mhk" && s.interqual){
     $("criteria").classList.add("routed");
     $("criteriaRole").innerHTML = `<b style="color:var(--ink)">InterQual</b> · ${s.interqual.set} — consulted by ${s.umName}`;
-    addFlow("#um-"+s.um, "#criteria", C_OK);
-    trace(`<span class="sys">[${s.umName}→InterQual]</span> Auto-review against <b>${s.interqual.set}</b>`);
+    addFlow("#api-dtr", "#criteria", C_OK);
+    trace(`<span class="sys">[DTR→InterQual]</span> Auto-review against <b>${s.interqual.set}</b>`);
     await gate(700);
     s.interqual.criteria.forEach(cr=>{
       const fail = outcome!=="approve" && cr.key;
@@ -1079,7 +1086,7 @@ async function submitDtr(){
       <div class="kv">Authorization #: <span>${s.approve.auth}</span></div>
       <div class="kv">${s.approve.note}</div>
       ${(s.um==="mhk"&&s.interqual)?`<div class="kv">Clinical criteria: <span>${s.interqual.set}</span> — all criteria met</div>`:""}
-      <div class="kv" style="margin-top:8px;color:var(--muted)">End-to-end: order → CRD → DTR → Router → ${s.umName} → PAS → ${s.epp?"EPP":"eHX"} → EHR.</div></div>`;
+      <div class="kv" style="margin-top:8px;color:var(--muted)">End-to-end: order → CRD → Router → DTR → ${s.umName} → PAS → ${s.epp?"EPP":"eHX"} → EHR.</div></div>`;
     renderFlows();
     memberDecision("appr", s, `Authorization #${s.approve.auth}.`);
     bumpMetric("touchless");
@@ -1255,25 +1262,25 @@ const TOUR = [
      await sleep(550); setApi("crd","done");
      $("crdCard").innerHTML=`<div class="card crd"><span class="badge req">PA REQUIRED</span><h4 style="margin-top:8px">${M.label} requires prior authorization</h4></div>`; }},
 
+  {title:"ePA Router selects the vendor",
+   body:"CRD hands the PA-required order to the <b>JHP ePA Router</b> (SMART on FHIR), which selects the delegated UM vendor — <b>eviCore</b> for radiology. eviCore's documentation rules drive DTR.",
+   say:"C R D hands the order to the J H P ePA Router, which selects eviCore as the delegated vendor. eviCore's documentation rules drive D T R.",
+   action:async()=>{ $("um-router").classList.add("routed"); addFlow("#api-crd","#um-router",C_UM); await sleep(450); $("um-evicore").classList.add("routed"); addFlow("#um-router","#um-evicore",C_UM);
+     trace(`<span class="sys">[CRD→Router→eviCore]</span> ePA Router selects eviCore (Radiology) as the delegated vendor for DTR`);
+
+     }},
+
   {title:"DTR — documentation",
-   body:"<b>DTR</b> opens a SMART-on-FHIR questionnaire, prefilled from the chart via CQL. It's completed and packaged with the request.",
-   say:"D T R opens a SMART on FHIR questionnaire, prefilled from the chart. It's completed and packaged with the request.",
-   action:async()=>{ setApi("dtr","active"); addFlow("#api-crd","#api-dtr",C_API);
-     trace(`<span class="sys">[EHR→DTR]</span> DTR Questionnaire prefilled via CQL · QuestionnaireResponse complete`);
-     await sleep(550); setApi("dtr","done");
-     $("dtrStatus").innerHTML=`<div class="card"><b>📋 DTR complete</b><p style="margin:4px 0 0">Documentation packaged with the PA request.</p></div>`; }},
+   body:"<b>DTR</b> opens a SMART-on-FHIR questionnaire defined by eviCore's documentation rules, prefilled from the chart via CQL. It's completed and packaged with the request.",
+   say:"D T R opens a SMART on FHIR questionnaire defined by eviCore's documentation rules, prefilled from the chart. It's completed and packaged with the request.",
+   action:async()=>{ setApi("dtr","active"); addFlow("#um-evicore","#api-dtr",C_UM); await sleep(550); setApi("dtr","done"); $("dtrStatus").innerHTML=`<div class="card"><b>📋 DTR complete</b><p style="margin:4px 0 0">Documentation packaged with the PA request.</p></div>`;
+     trace(`<span class="sys">[eviCore→DTR]</span> DTR Questionnaire prefilled via CQL · QuestionnaireResponse complete`); }},
 
-  {title:"JHP ePA Router orchestrates",
-   body:"After DTR, the request goes to the <b>JHP ePA Router</b> (SMART on FHIR) — the orchestrator that coordinates every delegated UM vendor.",
-   say:"After D T R, the request goes to the J H P ePA Router, the SMART on FHIR orchestrator that coordinates every delegated U M vendor.",
-   action:async()=>{ $("um-router").classList.add("routed"); addFlow("#api-dtr","#um-router",C_UM);
-     trace(`<span class="sys">[DTR→Router]</span> JHP ePA Router orchestrates the request`); }},
-
-  {title:"Routed to eviCore",
-   body:"The Router sends this radiology request to <b>eviCore</b> for adjudication.",
-   say:"The Router sends this radiology request to eviCore for adjudication.",
-   action:async()=>{ const M=SCEN.mri; $("um-evicore").classList.add("routed"); addFlow("#um-router","#um-evicore",C_UM);
-     trace(`<span class="sys">[Router→eviCore]</span> routes ${M.code} to eviCore (Radiology) for adjudication`); }},
+  {title:"Submitted to eviCore",
+   body:"The completed DTR documentation is submitted to <b>eviCore</b> for adjudication.",
+   say:"The completed documentation is submitted to eviCore for adjudication.",
+   action:async()=>{ const M=SCEN.mri; addFlow("#api-dtr","#um-evicore",C_UM);
+     trace(`<span class="sys">[DTR→eviCore]</span> completed documentation for ${M.code} submitted to eviCore (Radiology) for adjudication`); }},
 
   {title:"eviCore denies — via PAS",
    body:"eviCore finds no documented conservative-therapy trial, so it <b>denies</b>. <b>PAS</b> returns the specific reason electronically (CMS-0057).",
