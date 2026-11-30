@@ -920,10 +920,27 @@ async function signOrder(){
   }
   await gate(900);
   if(!s.paRequired){
+    if(s.crdOnly){
+      // CRD-only benefit (Davis Vision, NationsBenefits): CRD asks the vendor for its coverage
+      // requirements via the Router, the vendor answers, and CRD returns the card. No DTR or PAS.
+      trace(`<span class="sys">[CRD→Router]</span> CRD hands the coverage check to the <b>JHP ePA Router</b> (SMART on FHIR)`);
+      $("um-router").classList.add("routed");
+      addFlow("#api-crd","#um-router",C_UM);
+      await gate(700);
+      $("um-"+s.um).classList.add("routed");
+      addFlow("#um-router","#um-"+s.um,C_UM);
+      trace(`<span class="sys">[Router→${s.umName}]</span> Router selects <b>${s.umName}</b> (${s.umRole}) — asks for its coverage requirements`);
+      await gate(700);
+      addFlow("#um-"+s.um,"#um-router",C_OK);
+      trace(`<span class="ok">[${s.umName}→Router]</span> ${s.umName} responds: <b>no prior authorization required</b> · ${s.crdNote}`);
+      await gate(700);
+      addFlow("#um-router","#api-crd",C_OK);
+      trace(`<span class="sys">[Router→CRD]</span> Coverage requirements returned to <b>JHP CRD</b> · DTR and PAS are not part of this flow`);
+      await gate(700);
+    }
     setApi("crd","done");
     memberStep(2); memberStep(3,"appr");
     if(s.crdOnly){
-      // CRD-only benefit (Davis Vision, NationsBenefits): coverage requirements only — no Router, DTR or PAS
       trace(`<span class="sys">[CRD→EHR]</span> Card returned: <span class="ok">No prior authorization required</span> · coverage requirements: <b>${s.crdNote}</b> · DTR and PAS are not part of this flow`, "");
       $("crdCard").innerHTML=`<div class="card crd nopa"><span class="badge no">NO PA REQUIRED</span>
         <h4 style="margin-top:8px">${s.label} — no prior authorization required</h4>
