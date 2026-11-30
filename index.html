@@ -245,8 +245,8 @@
           <option value="cpap">🏥 CPAP Device (DME) — E0601</option>
           <option value="imrt">🩻 IMRT Radiation Therapy — CPT 77385</option>
           <option value="dupixent">💊 Dupixent (dupilumab) — Rx · pharmacy</option>
-          <option value="vision">👁️ Scleral Contact Lenses, keratoconus — V2531</option>
-                      <option value="hearing">🦻 Hearing Aids, digital binaural — V5261</option>
+          <option value="vision">👁️ Scleral Contact Lenses, keratoconus — V2531 · CRD only</option>
+          <option value="hearing">🦻 Hearing Aids, digital binaural — V5261 · CRD only</option>
           <option value="pdn">🏠 Private Duty Nursing — HCPCS T1000</option>
           </optgroup>
         </select>
@@ -290,9 +290,9 @@
         <div class="um" id="um-avesis"><b>🦷 Avesis</b><span class="role">Dental</span></div>
         <div class="um" id="um-mhk"><b>🏥 MHK</b><span class="role">Core UM · Epic Tapestry in 2028</span></div>
         <div class="um" id="um-esi"><b>💊 ESI/Agadia (CMS-0062)</b><span class="role">Pharmacy</span></div>
-        <div class="um" id="um-davis"><b>👁️ Davis</b><span class="role">Vision</span></div>
+        <div class="um" id="um-davis"><b>👁️ Davis Vision</b><span class="role">Vision · CRD only · no PA</span></div>
         <div class="um" id="um-elligint"><b>🏠 Helios (Elligint Health)</b><span class="role">LTSS · Long-Term Services &amp; Supports</span></div>
-        <div class="um" id="um-nations"><b>🦻 NationsBenefits</b><span class="role">Hearing</span></div>
+        <div class="um" id="um-nations"><b>🦻 NationsBenefits</b><span class="role">Hearing · CRD only · no PA</span></div>
       </div>
 
       <h3 class="sec">Clinical Criteria Engine</h3>
@@ -476,37 +476,17 @@ const SCEN = {
       docs:["Polysomnography report — AHI 28.4 (DocumentReference/sleep-5521)"],
       authPrefix:"MHK", note:"Qualifying sleep study retrieved — denial overturned, CPAP approved."}
   },
+  // CRD-only benefits: no prior auth, so DTR and PAS are never invoked.
+  // CRD just returns the coverage requirements and points the provider to the vendor.
   hearing: {
-    label:"Hearing Aids, digital binaural", code:"V5261", paRequired:true, emr:"Oracle",
+    label:"Hearing Aids, digital binaural", code:"V5261", paRequired:false, crdOnly:true, emr:"Oracle",
     um:"nations", umName:"NationsBenefits", umRole:"Hearing",
-    questionnaire:[
-      {id:"dx", q:"Primary diagnosis", prefill:"H90.3 — Sensorineural hearing loss, bilateral", type:"text"},
-      {id:"audio", q:"Audiogram attached documenting qualifying hearing loss?", type:"yn", drives:true,
-        yes:"approve", no:"pend",
-        pendReason:"NationsBenefits requires a recent audiogram (within 6 months) documenting a qualifying hearing loss before approving hearing aids. Pended for audiometric records."},
-      {id:"fit", q:"Dispensing provider", prefill:"Jefferson Audiology (in-network)", type:"text"}
-    ],
-    approve:{auth:"NB-HA-33871", note:"Binaural digital hearing aids · 1 set per 36 months · includes fitting and follow-up visits"},
-    pend:{ref:"NB-P-33872", note:"Pended — awaiting audiogram"},
-    cdex:{net:"ehx", netName:"eHealth Exchange", source:"Jefferson Balance & Hearing Center (Oracle)",
-      docs:["Comprehensive audiometric evaluation — 52 dB HL bilateral (DocumentReference/aud-7743)"],
-      authPrefix:"NB", note:"Audiogram retrieved — qualifying hearing loss confirmed, hearing aids approved."}
+    crdNote:"Contact NationsBenefits for details."
   },
   vision: {
-    label:"Scleral Contact Lenses, keratoconus", code:"V2531", paRequired:true, emr:"Oracle",
-    um:"davis", umName:"Davis", umRole:"Vision",
-    questionnaire:[
-      {id:"dx", q:"Primary diagnosis", prefill:"H18.601 — Keratoconus, unspecified, right eye", type:"text"},
-      {id:"topo", q:"Corneal topography attached confirming diagnosis?", type:"yn", drives:true,
-        yes:"approve", no:"pend",
-        pendReason:"Davis requires corneal topography or tomography confirming keratoconus before approving medically necessary contact lenses. Pended for imaging."},
-      {id:"va", q:"Best corrected acuity with spectacles", prefill:"20/70 OD (from exam 05/30/2026)", type:"text"}
-    ],
-    approve:{auth:"DVS-MN-44892", note:"Medically necessary lenses · 1 pair per year · in-network provider"},
-    pend:{ref:"DVS-P-44893", note:"Pended — awaiting corneal topography"},
-    cdex:{net:"ehx", netName:"eHealth Exchange", source:"Wills Eye Hospital (Oracle)",
-      docs:["Pentacam corneal tomography — Kmax 58.1D (DocumentReference/eye-1184)"],
-      authPrefix:"DVS", note:"Topography retrieved from Wills Eye — medically necessary lenses approved."}
+    label:"Scleral Contact Lenses, keratoconus", code:"V2531", paRequired:false, crdOnly:true, emr:"Oracle",
+    um:"davis", umName:"Davis Vision", umRole:"Vision",
+    crdNote:"Contact Davis Vision for details."
   },
   pet: {
     label:"PET/CT Staging, oncologic", code:"CPT 78815", paRequired:true, emr:"Epic", epp:true,
@@ -923,7 +903,7 @@ async function signOrder(){
   const key=$("orderSel").value, s=SCEN[key];
   state={key, s, answers:{}};
   $("signBtn").disabled=true;
-  $("emrTag").innerHTML = `Source EHR System: <b style="color:var(--ink)">${s.emr}</b>` + (s.epp ? ` · ePA submission &amp; data exchange via <b style="color:var(--ink)">Epic Payer Platform (EPP)</b>` : ` · ePA via PAS · CDex over HIE/IHE`);
+  $("emrTag").innerHTML = `Source EHR System: <b style="color:var(--ink)">${s.emr}</b>` + (s.crdOnly ? ` · CRD only — no prior auth, DTR and PAS not used` : s.epp ? ` · ePA submission &amp; data exchange via <b style="color:var(--ink)">Epic Payer Platform (EPP)</b>` : ` · ePA via PAS · CDex over HIE/IHE`);
   memberStep(1);
   setApi("crd","active");
   if(s.epp){
@@ -941,13 +921,24 @@ async function signOrder(){
   await gate(900);
   if(!s.paRequired){
     setApi("crd","done");
-    addFlow("#api-crd","#ms-3",C_MEM);
     memberStep(2); memberStep(3,"appr");
-    trace(`<span class="sys">[CRD→EHR]</span> Card returned: <span class="ok">No prior authorization required</span> — order proceeds, zero provider burden`, "");
-    $("crdCard").innerHTML=`<div class="card crd nopa"><span class="badge no">NO PA REQUIRED</span>
-      <h4 style="margin-top:8px">${s.label} — covered, no authorization needed</h4>
-      <p>CRD checked JHP coverage policy in real time. The order is signed and complete. This is the burden-reduction win: no phone calls, no faxes, no portal.</p></div>`;
-    memberDecision("appr", s, "No prior authorization was required for this service.");
+    if(s.crdOnly){
+      // CRD-only benefit (Davis Vision, NationsBenefits): coverage requirements only — no Router, DTR or PAS
+      trace(`<span class="sys">[CRD→EHR]</span> Card returned: <span class="ok">No prior authorization required</span> · coverage requirements: <b>${s.crdNote}</b> · DTR and PAS are not part of this flow`, "");
+      $("crdCard").innerHTML=`<div class="card crd nopa"><span class="badge no">NO PA REQUIRED</span>
+        <h4 style="margin-top:8px">${s.label} — no prior authorization required</h4>
+        <p><b>${s.crdNote}</b></p>
+        <p style="color:var(--muted);font-size:11.5px">${s.umRole} benefit administered by ${s.umName} · CRD only — DTR and PAS are not part of this flow.</p></div>`;
+      memberDecision("appr", s, `No prior authorization was required for this service. ${s.crdNote}`);
+    } else {
+      trace(`<span class="sys">[CRD→EHR]</span> Card returned: <span class="ok">No prior authorization required</span> — order proceeds, zero provider burden`, "");
+      $("crdCard").innerHTML=`<div class="card crd nopa"><span class="badge no">NO PA REQUIRED</span>
+        <h4 style="margin-top:8px">${s.label} — covered, no authorization needed</h4>
+        <p>CRD checked JHP coverage policy in real time. The order is signed and complete. This is the burden-reduction win: no phone calls, no faxes, no portal.</p></div>`;
+      memberDecision("appr", s, "No prior authorization was required for this service.");
+    }
+    addFlow("#api-crd","#crdCard",C_OK);
+    addFlow("#api-crd","#ms-3",C_MEM);
     bumpMetric("touchless");
     $("signBtn").disabled=false;
     return;
